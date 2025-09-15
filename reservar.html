@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barber Turn - Reservar Turno</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+    <header>
+        <div class="logo-container">
+            <div class="logo">
+                <div class="barber-pole">
+                    <div class="pole-stripe red"></div>
+                    <div class="pole-stripe white"></div>
+                    <div class="pole-stripe blue"></div>
+                </div>
+                <h1>BARBER TURN</h1>
+            </div>
+        </div>
+        <nav>
+            <a href="index.html" class="nav-link">Calendario</a>
+            <a href="reservar.html" class="nav-link active">Reservar Turno</a>
+        </nav>
+    </header>
+
+    <main>
+        <div class="container">
+            <h2>Reservar Nuevo Turno</h2>
+            
+            <form id="reservationForm" class="reservation-form">
+                <div class="form-group">
+                    <label for="clientName">Nombre del Cliente:</label>
+                    <input type="text" id="clientName" name="clientName" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="clientPhone">Teléfono:</label>
+                    <input type="tel" id="clientPhone" name="clientPhone" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="appointmentDate">Seleccionar Fecha:</label>
+                    <input type="date" id="appointmentDate" name="appointmentDate" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="appointmentTime">Horario Disponible:</label>
+                    <select id="appointmentTime" name="appointmentTime" required>
+                        <option value="">Seleccione primero una fecha</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="service">Tipo de Servicio:</label>
+                    <select id="service" name="service" required>
+                        <option value="">Seleccionar servicio</option>
+                        <option value="corte_basico">Corte Básico - $15.000</option>
+                        <option value="corte_barba">Corte + Barba - $25.000</option>
+                        <option value="corte_premium">Corte Premium - $30.000</option>
+                        <option value="solo_barba">Solo Barba - $12.000</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn-reserve">Confirmar Reserva</button>
+            </form>
+
+            <div id="availableSlots" class="available-slots">
+                <h3>Horarios para la fecha seleccionada:</h3>
+                <div id="slotsContainer"></div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2025 Barber Turn - Sistema de Gestión de Turnos</p>
+    </footer>
+
+    <script>
+        // Obtener turnos reservados
+        function getReservedAppointments() {
+            const appointments = localStorage.getItem('barberAppointments');
+            return appointments ? JSON.parse(appointments) : [];
+        }
+
+        // Guardar nueva reserva
+        function saveAppointment(appointment) {
+            const appointments = getReservedAppointments();
+            appointments.push(appointment);
+            localStorage.setItem('barberAppointments', JSON.stringify(appointments));
+        }
+
+        // Generar horarios disponibles
+        function generateTimeSlots() {
+            const slots = [];
+            for (let hour = 10; hour < 18; hour++) {
+                slots.push(`${hour.toString().padStart(2, '0')}:00`);
+                slots.push(`${hour.toString().padStart(2, '0')}:30`);
+            }
+            return slots;
+        }
+
+        // Actualizar horarios disponibles cuando cambia la fecha
+        function updateAvailableSlots() {
+            const dateInput = document.getElementById('appointmentDate');
+            const timeSelect = document.getElementById('appointmentTime');
+            const slotsContainer = document.getElementById('slotsContainer');
+            
+            if (!dateInput.value) {
+                timeSelect.innerHTML = '<option value="">Seleccione primero una fecha</option>';
+                slotsContainer.innerHTML = '';
+                return;
+            }
+
+            const selectedDate = new Date(dateInput.value + 'T00:00:00');
+            const dayOfWeek = selectedDate.getDay();
+
+            // Verificar si es domingo
+            if (dayOfWeek === 0) {
+                timeSelect.innerHTML = '<option value="">Cerrado los domingos</option>';
+                slotsContainer.innerHTML = '<p class="closed-message">La barbería permanece cerrada los domingos</p>';
+                return;
+            }
+
+            const allSlots = generateTimeSlots();
+            const reservedAppointments = getReservedAppointments();
+            const dateStr = selectedDate.toISOString().split('T')[0];
+
+            // Limpiar y llenar el select
+            timeSelect.innerHTML = '<option value="">Seleccionar horario</option>';
+            slotsContainer.innerHTML = '';
+
+            const slotsHtml = [];
+            slotsHtml.push('<div class="slots-grid">');
+
+            allSlots.forEach(time => {
+                const appointmentKey = `${dateStr}_${time}`;
+                const isReserved = reservedAppointments.some(apt => apt.id === appointmentKey);
+                
+                if (isReserved) {
+                    slotsHtml.push(`<div class="slot-item occupied">${time} - OCUPADO</div>`);
+                } else {
+                    // Agregar al select
+                    const option = document.createElement('option');
+                    option.value = time;
+                    option.textContent = time;
+                    timeSelect.appendChild(option);
+                    
+                    slotsHtml.push(`<div class="slot-item available">${time} - DISPONIBLE</div>`);
+                }
+            });
+
+            slotsHtml.push('</div>');
+            slotsContainer.innerHTML = slotsHtml.join('');
+        }
+
+        // Configurar fecha mínima (hoy)
+        function setupDateInput() {
+            const today = new Date();
+            const tomorrow = new Date(today);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            
+            const dateInput = document.getElementById('appointmentDate');
+            dateInput.min = tomorrow.toISOString().split('T')[0]; // Desde mañana
+            
+            // Máximo 30 días adelante
+            const maxDate = new Date(today);
+            maxDate.setDate(maxDate.getDate() + 30);
+            dateInput.max = maxDate.toISOString().split('T')[0];
+        }
+
+        // Manejar envío del formulario
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const appointmentData = {
+                id: `${formData.get('appointmentDate')}_${formData.get('appointmentTime')}`,
+                clientName: formData.get('clientName'),
+                clientPhone: formData.get('clientPhone'),
+                date: formData.get('appointmentDate'),
+                time: formData.get('appointmentTime'),
+                service: formData.get('service'),
+                timestamp: new Date().toISOString()
+            };
+
+            // Verificar que el turno sigue disponible
+            const reservedAppointments = getReservedAppointments();
+            const isAlreadyReserved = reservedAppointments.some(apt => apt.id === appointmentData.id);
+            
+            if (isAlreadyReserved) {
+                alert('Lo sentimos, ese horario ya fue reservado por otro cliente. Por favor seleccione otro horario.');
+                updateAvailableSlots();
+                return;
+            }
+
+            // Guardar la reserva
+            saveAppointment(appointmentData);
+            
+            // Mostrar confirmación
+            alert(`¡Turno reservado con éxito!\n\nCliente: ${appointmentData.clientName}\nFecha: ${new Date(appointmentData.date).toLocaleDateString('es-ES')}\nHora: ${appointmentData.time}\nServicio: ${formData.get('service').replace('_', ' ')}`);
+            
+            // Redirigir al calendario
+            window.location.href = 'index.html';
+        }
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', function() {
+            setupDateInput();
+            
+            // Event listeners
+            document.getElementById('appointmentDate').addEventListener('change', updateAvailableSlots);
+            document.getElementById('reservationForm').addEventListener('submit', handleFormSubmit);
+        });
+    </script>
+</body>
+</html>

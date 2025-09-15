@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Barber Turn - Turnos Disponibles</title>
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+    <header>
+        <div class="logo-container">
+            <div class="logo">
+                <div class="barber-pole">
+                    <div class="pole-stripe red"></div>
+                    <div class="pole-stripe white"></div>
+                    <div class="pole-stripe blue"></div>
+                </div>
+                <h1>BARBER TURN</h1>
+            </div>
+        </div>
+        <nav>
+            <a href="index.html" class="nav-link active">Calendario</a>
+            <a href="reservar.html" class="nav-link">Reservar Turno</a>
+        </nav>
+    </header>
+
+    <main>
+        <div class="container">
+            <h2>Calendario de Turnos</h2>
+            <p class="info">Horario de atención: Lunes a Sábado de 10:00 a 18:00 hs</p>
+            
+            <div class="calendar-controls">
+                <button onclick="previousWeek()" class="btn-control">&lt; Semana Anterior</button>
+                <span id="currentWeek"></span>
+                <button onclick="nextWeek()" class="btn-control">Siguiente Semana &gt;</button>
+            </div>
+
+            <div class="calendar-container">
+                <table class="calendar-table" id="calendarTable">
+                    <thead>
+                        <tr>
+                            <th>Hora</th>
+                            <th>Lunes</th>
+                            <th>Martes</th>
+                            <th>Miércoles</th>
+                            <th>Jueves</th>
+                            <th>Viernes</th>
+                            <th>Sábado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="calendarBody">
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="legend">
+                <div class="legend-item">
+                    <span class="legend-color available"></span>
+                    <span>Disponible</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color occupied"></span>
+                    <span>Ocupado</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color closed"></span>
+                    <span>Cerrado</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2025 Barber Turn - Sistema de Gestión de Turnos</p>
+    </footer>
+
+    <script>
+        let currentWeekStart = new Date();
+        currentWeekStart.setDate(currentWeekStart.getDate() - currentWeekStart.getDay() + 1); // Lunes de esta semana
+
+        // Obtener turnos reservados del localStorage
+        function getReservedAppointments() {
+            const appointments = localStorage.getItem('barberAppointments');
+            return appointments ? JSON.parse(appointments) : [];
+        }
+
+        // Generar horarios (cada 30 minutos de 10:00 a 18:00)
+        function generateTimeSlots() {
+            const slots = [];
+            for (let hour = 10; hour < 18; hour++) {
+                slots.push(`${hour.toString().padStart(2, '0')}:00`);
+                slots.push(`${hour.toString().padStart(2, '0')}:30`);
+            }
+            return slots;
+        }
+
+        // Formatear fecha para mostrar
+        function formatDate(date) {
+            return date.toLocaleDateString('es-ES', { 
+                day: '2-digit', 
+                month: '2-digit'
+            });
+        }
+
+        // Generar calendario
+        function generateCalendar() {
+            const calendarBody = document.getElementById('calendarBody');
+            const timeSlots = generateTimeSlots();
+            const reservedAppointments = getReservedAppointments();
+            
+            calendarBody.innerHTML = '';
+
+            // Actualizar título de semana
+            const weekEnd = new Date(currentWeekStart);
+            weekEnd.setDate(weekEnd.getDate() + 5); // Sábado
+            document.getElementById('currentWeek').textContent = 
+                `${formatDate(currentWeekStart)} - ${formatDate(weekEnd)}`;
+
+            timeSlots.forEach(time => {
+                const row = document.createElement('tr');
+                
+                // Columna de hora
+                const timeCell = document.createElement('td');
+                timeCell.textContent = time;
+                timeCell.className = 'time-cell';
+                row.appendChild(timeCell);
+
+                // Columnas para cada día de la semana (Lunes a Sábado)
+                for (let day = 0; day < 6; day++) {
+                    const cell = document.createElement('td');
+                    const currentDate = new Date(currentWeekStart);
+                    currentDate.setDate(currentDate.getDate() + day);
+                    
+                    const dateStr = currentDate.toISOString().split('T')[0];
+                    const appointmentKey = `${dateStr}_${time}`;
+                    
+                    // Verificar si hay una reserva
+                    const isReserved = reservedAppointments.some(apt => apt.id === appointmentKey);
+                    
+                    if (isReserved) {
+                        cell.className = 'occupied';
+                        cell.textContent = 'OCUPADO';
+                    } else {
+                        cell.className = 'available';
+                        cell.textContent = 'LIBRE';
+                    }
+                    
+                    row.appendChild(cell);
+                }
+
+                calendarBody.appendChild(row);
+            });
+        }
+
+        // Navegación de semanas
+        function previousWeek() {
+            currentWeekStart.setDate(currentWeekStart.getDate() - 7);
+            generateCalendar();
+        }
+
+        function nextWeek() {
+            currentWeekStart.setDate(currentWeekStart.getDate() + 7);
+            generateCalendar();
+        }
+
+        // Inicializar calendario
+        document.addEventListener('DOMContentLoaded', function() {
+            generateCalendar();
+        });
+    </script>
+</body>
+</html>
